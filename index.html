@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Focus Timer</title>
+
+<style>
+body{
+  font-family: Aptos, Arial, sans-serif;
+  margin:0;
+  padding:30px;
+  background:#f7f7f7;
+  text-align:center;
+}
+
+/* GRID */
+.grid{
+  max-width:420px;
+  margin:0 auto;
+  display:grid;
+  gap:14px;
+}
+
+.top-row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+.section{
+  background:white;
+  padding:14px;
+  border-radius:14px;
+  box-shadow:0 3px 10px rgba(0,0,0,0.08);
+}
+
+/* COLORS */
+.focus{background:#ffe5e5;}
+.pause{background:#e7f8ee;}
+.custom{background:#ffe6f0;}
+
+/* BUTTONS */
+button{
+  border:none;
+  padding:10px 12px;
+  border-radius:10px;
+  margin:4px;
+  cursor:pointer;
+  color:white;
+}
+
+.btn{background:#d62828;}
+.btn-green{background:#2ecc71;}
+.btn-pink{background:#b0004f;}
+
+/* INPUTS */
+input{
+  width:100%;
+  padding:8px;
+  border:none;
+  border-radius:8px;
+  box-sizing:border-box;
+}
+
+.row{
+  display:flex;
+  gap:8px;
+}
+
+.row input{
+  flex:1;
+  text-align:center;
+}
+
+/* TIMER */
+#display{
+  font-size:60px;
+  font-weight:bold;
+  margin-top:20px;
+  color:#d63384;
+}
+
+body.running #display{
+  font-size:170px;
+  position:absolute;
+  top:50%;
+  transform:translateY(-50%);
+}
+
+body.running .grid,
+body.running h1{
+  display:none;
+}
+
+/* TASK */
+#task{
+  display:none;
+  font-size:18px;
+  color:#555;
+  margin-top:10px;
+}
+
+body.running #task{
+  display:block;
+}
+
+/* CONTROLS */
+.controls{
+  display:none;
+  margin-top:15px;
+}
+
+body.running .controls{
+  display:block;
+}
+
+/* PROGRESS */
+#barContainer{
+  width:80%;
+  height:10px;
+  background:#eee;
+  margin:20px auto;
+  border-radius:20px;
+  overflow:hidden;
+  opacity:0;
+}
+
+#barContainer.active{opacity:1;}
+
+#bar{
+  height:100%;
+  width:100%;
+  background:#d63384;
+}
+
+/* LOG */
+#logBox{
+  max-width:420px;
+  margin:25px auto;
+  text-align:left;
+  background:white;
+  padding:12px;
+  border-radius:12px;
+  box-shadow:0 3px 10px rgba(0,0,0,0.08);
+}
+
+.log-item{
+  display:flex;
+  justify-content:space-between;
+  font-size:13px;
+  padding:6px 0;
+  border-bottom:1px solid #eee;
+}
+
+.delete{
+  background:none;
+  border:none;
+  color:red;
+  cursor:pointer;
+  font-size:16px;
+}
+
+/* FLASH */
+.flash-red{
+  animation:redflash 0.4s infinite;
+}
+
+@keyframes redflash{
+  0%{background:#f7f7f7;}
+  50%{background:red;}
+  100%{background:#f7f7f7;}
+}
+
+.flash-green{
+  animation:greenflash 1s infinite;
+}
+
+@keyframes greenflash{
+  0%{background:#e7f8ee;}
+  50%{background:#2ecc71;}
+  100%{background:#e7f8ee;}
+}
+</style>
+</head>
+
+<body>
+
+<h1>Focus Timer</h1>
+
+<div class="grid">
+
+  <div class="top-row">
+
+    <div class="section focus">
+      <h3>Focus</h3>
+      <input id="taskFocus" placeholder="Wat ga je doen?">
+      <button class="btn" onclick="start(10,'timer')">10</button>
+      <button class="btn" onclick="start(20,'timer')">20</button>
+      <button class="btn" onclick="start(30,'timer')">30</button>
+    </div>
+
+    <div class="section pause">
+      <h3>Pauze</h3>
+      <button class="btn-green" onclick="start(5,'break')">5</button>
+      <button class="btn-green" onclick="start(15,'break')">15</button>
+    </div>
+
+  </div>
+
+  <div class="section custom">
+
+    <h3>Aangepast</h3>
+
+    <input id="taskCustom" placeholder="Wat ga je doen?">
+
+    <div class="row">
+      <input id="min" placeholder="min">
+      <input id="sec" placeholder="sec">
+    </div>
+
+    <button class="btn-pink" onclick="custom()">Start</button>
+
+  </div>
+
+</div>
+
+<div id="display">00:00</div>
+<div id="task"></div>
+
+<div id="barContainer">
+  <div id="bar"></div>
+</div>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <button style="background:#b0004f" onclick="pause()">⏸</button>
+  <button style="background:#ff4d6d" onclick="cancel()">✕</button>
+</div>
+
+<!-- LOG -->
+<div id="logBox">
+  <h3>Vandaag gedaan</h3>
+  <div id="log"></div>
+</div>
+
+<script>
+
+let interval;
+let timeLeft = 0;
+let total = 0;
+let mode = "timer";
+let paused = false;
+
+/* START */
+function start(min,type){
+
+  clearInterval(interval);
+  reset();
+
+  mode = type;
+
+  let task = document.getElementById("taskFocus").value || "Focus";
+  if(type === "break") task = "Pauze";
+
+  timeLeft = min * 60;
+  total = timeLeft;
+
+  document.body.classList.add("running");
+
+  document.getElementById("task").textContent = task;
+  document.getElementById("barContainer").classList.add("active");
+
+  update();
+
+  interval = setInterval(run,1000);
+}
+
+/* CUSTOM */
+function custom(){
+
+  let m = parseInt(document.getElementById("min").value)||0;
+  let s = parseInt(document.getElementById("sec").value)||0;
+
+  let task = document.getElementById("taskCustom").value || "Custom";
+
+  let t = (m*60)+s;
+  if(t<=0) return;
+
+  clearInterval(interval);
+  reset();
+
+  mode="timer";
+
+  timeLeft=t;
+  total=t;
+
+  document.body.classList.add("running");
+
+  document.getElementById("task").textContent = task;
+  document.getElementById("barContainer").classList.add("active");
+
+  update();
+
+  interval=setInterval(run,1000);
+}
+
+/* LOOP */
+function run(){
+
+  if(paused) return;
+
+  timeLeft--;
+  update();
+
+  if(timeLeft<=0){
+    clearInterval(interval);
+    saveLog();
+    finish();
+  }
+}
+
+/* PAUSE */
+function pause(){
+  paused = !paused;
+}
+
+/* CANCEL */
+function cancel(){
+  clearInterval(interval);
+  reset();
+}
+
+/* UPDATE */
+function update(){
+
+  let m = Math.floor(timeLeft/60);
+  let s = timeLeft%60;
+
+  document.getElementById("display").textContent =
+  String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+
+  document.getElementById("bar").style.width =
+  (timeLeft/total)*100+"%";
+}
+
+/* FINISH */
+function finish(){
+  document.body.classList.remove("running");
+
+  if(mode==="timer"){
+    document.body.classList.add("flash-red");
+  } else {
+    document.body.classList.add("flash-green");
+  }
+}
+
+/* RESET */
+function reset(){
+  paused=false;
+  document.body.className="";
+  document.getElementById("barContainer").classList.remove("active");
+  document.getElementById("task").textContent="";
+}
+
+/* LOG */
+function saveLog(){
+
+  let logs = JSON.parse(localStorage.getItem("logs")||"[]");
+
+  logs.unshift({
+    id:Date.now(),
+    task:document.getElementById("task").textContent,
+    duration:Math.ceil(total/60)
+  });
+
+  localStorage.setItem("logs",JSON.stringify(logs));
+  renderLog();
+}
+
+function deleteLog(id){
+  let logs = JSON.parse(localStorage.getItem("logs")||"[]");
+  logs = logs.filter(l=>l.id!==id);
+  localStorage.setItem("logs",JSON.stringify(logs));
+  renderLog();
+}
+
+function renderLog(){
+
+  let logs = JSON.parse(localStorage.getItem("logs")||"[]");
+
+  document.getElementById("log").innerHTML =
+  logs.map(l=>
+    `<div class="log-item">
+      <span>${l.task} (${l.duration}m)</span>
+      <button class="delete" onclick="deleteLog(${l.id})">✕</button>
+    </div>`
+  ).join("");
+}
+
+/* STOP FLASH */
+document.addEventListener("click",()=>{
+  document.body.classList.remove("flash-red");
+  document.body.classList.remove("flash-green");
+});
+
+renderLog();
+
+</script>
+
+</body>
+</html>
